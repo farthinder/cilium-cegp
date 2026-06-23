@@ -15,6 +15,7 @@ on:
     branches:
       - main
       - ft/main/**
+      - copilot/**
   merge_group:
     types: [checks_requested]
 
@@ -25,6 +26,8 @@ permissions:
   id-token: write
   # To be able to check if base images were built
   actions: read
+  # To push images and charts to GHCR using the built-in GITHUB_TOKEN
+  packages: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.after || (github.event_name == 'merge_group' && github.run_id) }}
@@ -146,8 +149,8 @@ jobs:
         uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121 # v4.1.0
         with:
           registry: ${{ env.REGISTRY_DEV }}
-          username: ${{ secrets.QUAY_USERNAME_CI }}
-          password: ${{ secrets.QUAY_PASSWORD_CI }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Getting image tag
         id: tag
