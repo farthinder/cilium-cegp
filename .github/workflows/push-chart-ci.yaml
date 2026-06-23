@@ -24,6 +24,8 @@ permissions:
   contents: read
   # To allow retrieving information from the PR API
   pull-requests: read
+  # To push the Helm chart to GHCR using the built-in GITHUB_TOKEN
+  packages: write
 
 concurrency:
   # We do not use ${{ github.workflow }} because when triggered via
@@ -146,8 +148,8 @@ jobs:
         values_file_changes: ${{ steps.values.outputs.json }}
         registry: ${{ env.REGISTRY_DEV }}
         registry_namespace: ${{ env.CHARTS_ORGANIZATION_DEV }}
-        registry_username: ${{ secrets.QUAY_CHARTS_DEV_USERNAME }}
-        registry_password: ${{ secrets.QUAY_CHARTS_DEV_PASSWORD }}
+        registry_username: ${{ github.actor }}
+        registry_password: ${{ secrets.GITHUB_TOKEN }}
 
   post-push:
     name: Post-push steps
