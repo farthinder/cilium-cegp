@@ -39,6 +39,8 @@ permissions:
   pull-requests: read
   # To be able to set commit status
   statuses: write
+  # To be able to read packages (images) from GHCR
+  packages: read
 
 concurrency:
   # Structure:
@@ -96,9 +98,9 @@ jobs:
         uses: ./.github/actions/wait-for-images
         with:
           SHA: ${{ inputs.SHA || github.sha }}
-          login-host: ${{ vars.DOCKER_READ_HOST }}
-          login-username: ${{ vars.DOCKER_READ_USERNAME }}
-          login-password: ${{ secrets.DOCKER_READ_PASSWORD }}
+          login-host: ghcr.io
+          login-username: ${{ github.actor }}
+          login-password: ${{ secrets.GITHUB_TOKEN }}
 
   generate-matrix:
     name: Generate Matrix
@@ -165,8 +167,8 @@ jobs:
         uses: ./.github/actions/helm-default
         with:
           image-tag: ${{ inputs.SHA || github.sha }}
-          registry_host: ${{ vars.DOCKER_READ_HOST }}
-          registry_organization: ${{ vars.DOCKER_READ_ORG }}
+          registry_host: ghcr.io
+          registry_organization: ${{ github.repository_owner }}
           chart-dir: ./untrusted/install/kubernetes/cilium
           image-pull-secret: "cilium-registry"
 
@@ -289,9 +291,9 @@ jobs:
         run: |
           kubectl create secret docker-registry cilium-registry \
             --namespace kube-system \
-            --docker-server=${{ vars.DOCKER_READ_HOST }} \
-            --docker-username="${{ vars.DOCKER_READ_USERNAME }}" \
-            --docker-password="${{ secrets.DOCKER_READ_PASSWORD }}"
+            --docker-server=ghcr.io \
+            --docker-username="${{ github.actor }}" \
+            --docker-password="${{ secrets.GITHUB_TOKEN }}"
 
       - name: Start Cilium KVStore
         id: kvstore
