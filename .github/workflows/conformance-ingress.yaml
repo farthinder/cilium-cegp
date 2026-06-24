@@ -162,7 +162,7 @@ jobs:
         with:
           image-tag: ${{ inputs.SHA || github.sha }}
           registry_host: ghcr.io
-          registry_organization: farthinder
+          registry_organization: ${{ github.repository_owner }}
           chart-dir: ./untrusted/install/kubernetes/cilium
           image-pull-secret: "cilium-registry"
 

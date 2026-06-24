@@ -287,7 +287,7 @@ jobs:
           image-tag: ${{ inputs.SHA || github.sha }}
           chart-dir: ./untrusted/install/kubernetes/cilium
           registry_host: ghcr.io
-          registry_organization: farthinder
+          registry_organization: ${{ github.repository_owner }}
           image-pull-secret: "cilium-registry"
 
       - name: Get connectivity test flags
