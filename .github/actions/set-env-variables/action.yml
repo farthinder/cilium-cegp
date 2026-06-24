@@ -14,17 +14,18 @@ runs:
         echo "REGISTRY=$REGISTRY" >> $GITHUB_ENV
         echo "REGISTRY_DEV=$REGISTRY_DEV" >> $GITHUB_ENV
         echo "BACKUP_REGISTRY=$BACKUP_REGISTRY" >> $GITHUB_ENV
+        ORGANIZATION_DEV="farthinder"
         echo "ORGANIZATION=cilium" >> $GITHUB_ENV
-        echo "ORGANIZATION_DEV=farthinder" >> $GITHUB_ENV
+        echo "ORGANIZATION_DEV=$ORGANIZATION_DEV" >> $GITHUB_ENV
         # GHCR has no separate "charts" namespace, so reuse the dev org.
-        echo "CHARTS_ORGANIZATION_DEV=farthinder" >> $GITHUB_ENV
+        echo "CHARTS_ORGANIZATION_DEV=$ORGANIZATION_DEV" >> $GITHUB_ENV
         echo "EGRESS_GATEWAY_HELM_VALUES=--helm-set=egressGateway.enabled=true" >> $GITHUB_ENV
         echo "BGP_CONTROL_PLANE_HELM_VALUES=--helm-set=bgpControlPlane.enabled=true" >> $GITHUB_ENV
         echo "CILIUM_CLI_RELEASE_REPO=cilium/cilium-cli" >> $GITHUB_ENV
         # renovate: datasource=github-releases depName=cilium/cilium-cli
         CILIUM_CLI_VERSION="v0.19.4"
         echo "CILIUM_CLI_VERSION=$CILIUM_CLI_VERSION" >> $GITHUB_ENV
-        echo "CILIUM_CLI_IMAGE_REPO=$REGISTRY_DEV/cilium/cilium-cli-ci" >> $GITHUB_ENV
+        echo "CILIUM_CLI_IMAGE_REPO=$REGISTRY_DEV/$ORGANIZATION_DEV/cilium-cli-ci" >> $GITHUB_ENV
         echo "CILIUM_CLI_SKIP_BUILD=true" >> $GITHUB_ENV
 
         # Use TESTOWNERS file if it exists, otherwise fall back to CODEOWNERS only
