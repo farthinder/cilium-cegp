@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"iter"
 	"log/slog"
 	"net/netip"
 	"slices"
@@ -15,6 +16,7 @@ import (
 	"sync/atomic"
 
 	"github.com/cilium/hive/cell"
+	"github.com/cilium/statedb"
 	"github.com/spf13/pflag"
 	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/client-go/util/workqueue"
@@ -81,6 +83,7 @@ const (
 	eventDeleteEndpoint
 	eventUpdateNode
 	eventDeleteNode
+	eventUpdateDevices
 )
 
 type Config struct {
@@ -158,6 +161,9 @@ type Manager struct {
 	reconciliationEventsCount atomic.Uint64
 
 	sysctl sysctl.Sysctl
+
+	db          *statedb.DB
+	deviceTable statedb.Table[*tables.Device]
 }
 
 type Params struct {
@@ -175,6 +181,9 @@ type Params struct {
 	Nodes             resource.Resource[*cilium_api_v2.CiliumNode]
 	Endpoints         resource.Resource[*k8sTypes.CiliumEndpoint]
 	Sysctl            sysctl.Sysctl
+
+	DB          *statedb.DB
+	DeviceTable statedb.Table[*tables.Device]
 
 	Lifecycle cell.Lifecycle
 }
@@ -238,6 +247,8 @@ func newEgressGatewayManager(p Params) (*Manager, error) {
 		ciliumNodes:                   p.Nodes,
 		endpoints:                     p.Endpoints,
 		sysctl:                        p.Sysctl,
+		db:                            p.DB,
+		deviceTable:                   p.DeviceTable,
 		nodesAddresses2Labels:         make(map[string]map[string]string),
 	}
 
@@ -266,6 +277,9 @@ func newEgressGatewayManager(p Params) (*Manager, error) {
 		OnStart: func(hc cell.HookContext) error {
 			wg.Go(func() {
 				manager.processEvents(ctx)
+			})
+			wg.Go(func() {
+				manager.processDeviceEvents(ctx)
 			})
 
 			return nil
@@ -388,6 +402,61 @@ func (manager *Manager) handlePolicyEvent(event resource.Event[*Policy]) {
 	case resource.Delete:
 		manager.onDeleteEgressPolicy(event.Object)
 		event.Done(nil)
+	}
+}
+
+// processDeviceEvents watches the device statedb table and triggers a
+// reconciliation whenever a local interface or one of its addresses is
+// added, modified or removed. This is what allows a CEGP to heal
+// automatically when its egress IP appears, disappears, or moves between
+// interfaces without requiring any CEGP / CiliumNode update to occur.
+//
+// The reconciliationTrigger already coalesces bursts via
+// reconciliationTriggerInterval, so a flurry of address add/del events will
+// not cause reconcile storms.
+func (manager *Manager) processDeviceEvents(ctx context.Context) {
+	if manager.db == nil || manager.deviceTable == nil {
+		return
+	}
+
+	wtxn := manager.db.WriteTxn(manager.deviceTable)
+	changeIter, err := manager.deviceTable.Changes(wtxn)
+	wtxn.Commit()
+	if err != nil {
+		manager.logger.Error(
+			"Failed to subscribe to device table changes; egress gateway will not react to local interface or address changes",
+			logfields.Error, err,
+		)
+		return
+	}
+
+	// Drain the initial snapshot without triggering reconciles: the initial
+	// reconciliation is already driven by k8s sync. After this loop, the
+	// watch channel will only fire on subsequent changes.
+	_, watch := changeIter.Next(manager.db.ReadTxn())
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-watch:
+		}
+
+		var changed bool
+		var changes iter.Seq2[statedb.Change[*tables.Device], statedb.Revision]
+		changes, watch = changeIter.Next(manager.db.ReadTxn())
+		for range changes {
+			changed = true
+		}
+
+		if !changed {
+			continue
+		}
+
+		manager.Lock()
+		manager.setEventBitmap(eventUpdateDevices)
+		manager.Unlock()
+		manager.reconciliationTrigger.TriggerWithReason("devices updated")
 	}
 }
 
@@ -799,7 +868,7 @@ func (manager *Manager) reconcileLocked() {
 		manager.updatePoliciesMatchedEndpointIDs()
 	}
 
-	if manager.eventBitmapIsSet(eventK8sSyncDone, eventAddPolicy, eventDeletePolicy, eventUpdateNode, eventDeleteNode) {
+	if manager.eventBitmapIsSet(eventK8sSyncDone, eventAddPolicy, eventDeletePolicy, eventUpdateNode, eventDeleteNode, eventUpdateDevices) {
 		manager.regenerateGatewayConfigs()
 
 		// Sysctl updates are handled by a reconciler, with the initial update attempting to wait some time
