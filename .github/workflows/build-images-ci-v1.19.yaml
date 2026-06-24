@@ -394,6 +394,7 @@ jobs:
     needs: build-and-push-prs
     permissions:
       contents: read
+      packages: write
       pull-requests: read
       statuses: write
     uses: ./.github/workflows/push-chart-ci.yaml
