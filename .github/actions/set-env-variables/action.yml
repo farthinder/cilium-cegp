@@ -6,16 +6,22 @@ runs:
     - shell: bash
       run: |
         REGISTRY="quay.io"
-        REGISTRY_DEV="quay.io"
+        # Dev images and charts are published to GHCR under the fork's
+        # namespace so that pushes from this fork can use the built-in
+        # GITHUB_TOKEN instead of requiring Quay credentials.
+        REGISTRY_DEV="ghcr.io"
         BACKUP_REGISTRY="docker.io"
         echo "REGISTRY=$REGISTRY" >> $GITHUB_ENV
         echo "REGISTRY_DEV=$REGISTRY_DEV" >> $GITHUB_ENV
         echo "BACKUP_REGISTRY=$BACKUP_REGISTRY" >> $GITHUB_ENV
         echo "ORGANIZATION=cilium" >> $GITHUB_ENV
-        echo "ORGANIZATION_DEV=cilium" >> $GITHUB_ENV
-        echo "ORGANIZATION_STAGING=cilium" >> $GITHUB_ENV
+        # Dev and staging images/charts go to the fork's GHCR namespace so
+        # pushes can use the built-in GITHUB_TOKEN. GHCR has no separate
+        # "charts" namespace, so reuse the dev org for charts too.
+        echo "ORGANIZATION_DEV=farthinder" >> $GITHUB_ENV
+        echo "ORGANIZATION_STAGING=farthinder" >> $GITHUB_ENV
         # no prod yet
-        echo "CHARTS_ORGANIZATION_DEV=cilium-charts-dev" >> $GITHUB_ENV
+        echo "CHARTS_ORGANIZATION_DEV=farthinder" >> $GITHUB_ENV
         echo "EGRESS_GATEWAY_HELM_VALUES=--helm-set=egressGateway.enabled=true" >> $GITHUB_ENV
         echo "CONN_DISRUPT_EXTRA_ARG=" >> $GITHUB_ENV
         echo "CONN_DISRUPT_EXTRA_TEST=" >> $GITHUB_ENV
@@ -34,7 +40,7 @@ runs:
         echo "CILIUM_CLI_CODE_OWNERS_PATHS=$CILIUM_CLI_CODE_OWNERS_PATHS" >> $GITHUB_ENV
 
         echo "CILIUM_CLI_EXCLUDE_OWNERS=@cilium/github-sec" >> $GITHUB_ENV
-        echo "PUSH_TO_DOCKER_HUB=true" >> $GITHUB_ENV
+        echo "PUSH_TO_DOCKER_HUB=false" >> $GITHUB_ENV
         echo "GCP_PERF_RESULTS_BUCKET=gs://cilium-scale-results" >> $GITHUB_ENV
         echo "CILIUM_RUNTIME_IMAGE_PREFIX=quay.io/cilium/" >> $GITHUB_ENV
 
